@@ -20,6 +20,7 @@ import type {
   UpsertChannelBindingInput,
 } from 'claude-to-im/src/lib/bridge/host.js';
 import type { ChannelBinding, ChannelType } from 'claude-to-im/src/lib/bridge/types.js';
+import type { CodexOverrides } from './codex-settings.js';
 import { CTI_HOME } from './config.js';
 
 const DATA_DIR = path.join(CTI_HOME, 'data');
@@ -70,7 +71,7 @@ interface LockEntry {
 
 export class JsonFileStore implements BridgeStore {
   private settings: Map<string, string>;
-  private sessions = new Map<string, BridgeSession>();
+  private sessions = new Map<string, BridgeSession & { codexOverrides?: CodexOverrides }>();
   private bindings = new Map<string, ChannelBinding>();
   private messages = new Map<string, BridgeMessage[]>();
   private permissionLinks = new Map<string, PermissionLinkRecord>();
@@ -264,6 +265,22 @@ export class JsonFileStore implements BridgeStore {
   }
 
   // ── Sessions ──
+
+  getCodexOverrides(id: string): CodexOverrides {
+    return this.sessions.get(id)?.codexOverrides ?? {};
+  }
+
+  setCodexOverrides(id: string, codexOverrides: CodexOverrides): void {
+    const session = this.sessions.get(id);
+    if (!session) throw new Error('Session not found');
+    this.sessions.set(id, { ...session, codexOverrides });
+    try {
+      this.persistSessions();
+    } catch (err) {
+      this.sessions.set(id, session);
+      throw err;
+    }
+  }
 
   getSession(id: string): BridgeSession | null {
     return this.sessions.get(id) ?? null;

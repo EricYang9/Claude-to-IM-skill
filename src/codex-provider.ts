@@ -16,6 +16,9 @@ import path from 'node:path';
 
 import type { LLMProvider, StreamChatParams } from 'claude-to-im/src/lib/bridge/host.js';
 import type { PendingPermissions } from './permission-gateway.js';
+import type { JsonFileStore } from './store.js';
+import { CodexSettings, forwardedModel } from './codex-settings.js';
+import { allowNonGitDirectory } from './codex-config.js';
 import { sseEvent } from './sse-utils.js';
 
 /** MIME → file extension for temp image files. */
@@ -50,18 +53,8 @@ function toApprovalPolicy(permissionMode?: string): string {
   }
 }
 
-/** Whether to forward bridge model to Codex CLI. Default: false (use Codex current/default model). */
-function shouldPassModelToCodex(): boolean {
-  return process.env.CTI_CODEX_PASS_MODEL === 'true';
-}
-
 function shouldEnableCodexNetworkAccess(): boolean {
   return process.env.CTI_CODEX_NETWORK_ACCESS !== 'false';
-}
-
-/** Allow Codex to run outside a trusted Git repository when explicitly enabled. */
-function shouldSkipGitRepoCheck(): boolean {
-  return process.env.CTI_CODEX_SKIP_GIT_REPO_CHECK === 'true';
 }
 
 export class CodexProvider implements LLMProvider {
@@ -71,7 +64,11 @@ export class CodexProvider implements LLMProvider {
   /** Maps session IDs to Codex thread IDs for resume. */
   private threadIds = new Map<string, string>();
 
-  constructor(private pendingPerms: PendingPermissions) {}
+  readonly sessionControls?: CodexSettings;
+
+  constructor(private pendingPerms: PendingPermissions, store?: JsonFileStore) {
+    if (store) this.sessionControls = new CodexSettings(store);
+  }
 
   /**
    * Lazily load the Codex SDK. Throws a clear error if not installed.
@@ -102,6 +99,7 @@ export class CodexProvider implements LLMProvider {
 
     const CodexClass = this.sdk.Codex;
     this.codex = new CodexClass({
+      codexPathOverride: process.env.CTI_CODEX_CLI_PATH || undefined,
       ...(apiKey ? { apiKey } : {}),
       ...(baseUrl ? { baseUrl } : {}),
       ...(networkAccess ? {
@@ -129,12 +127,14 @@ export class CodexProvider implements LLMProvider {
             let savedThreadId = inMemoryThreadId || params.sdkSessionId || undefined;
 
             const approvalPolicy = toApprovalPolicy(params.permissionMode);
-            const passModel = shouldPassModelToCodex();
+            const overrides = self.sessionControls?.threadOptions(params.sessionId, params.model);
+            const model = overrides?.model || forwardedModel(params.model);
 
             const threadOptions: Record<string, unknown> = {
-              ...(passModel && params.model ? { model: params.model } : {}),
+              ...(model ? { model } : {}),
+              ...(overrides?.effort ? { modelReasoningEffort: overrides.effort } : {}),
               ...(params.workingDirectory ? { workingDirectory: params.workingDirectory } : {}),
-              ...(shouldSkipGitRepoCheck() ? { skipGitRepoCheck: true } : {}),
+              ...(allowNonGitDirectory(params.workingDirectory) ? { skipGitRepoCheck: true } : {}),
               approvalPolicy,
             };
 

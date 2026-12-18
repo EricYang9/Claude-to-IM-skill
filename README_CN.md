@@ -233,6 +233,19 @@ start bridge
 | `/claude-to-im reconfigure` | "reconfigure" / "修改配置" | 交互式修改配置 |
 | `/claude-to-im doctor` | "doctor" / "诊断" | 诊断问题 |
 
+### 在飞书中设置 Codex 会话
+
+| 命令 | 用途 |
+|---|---|
+| `/model` 或 `/effort` | 查看当前值和可选项。模型列表来自本机 Codex 缓存。 |
+| `/model gpt-6.3-astra` 或 `/effort high` | 从下一条消息开始使用指定值。 |
+| `/model default` 或 `/effort default` | 恢复对应的已配置默认值。 |
+| `/status` | 查看模型、思考强度、会话 ID 和工作目录。 |
+
+设置按桥接会话持久保存。`/new` 创建独立会话，`/bind` 切回时恢复原设置。命令不会改写全局 Codex 配置。
+
+可在实例的 `config.env` 中用 `CTI_CODEX_CLI_PATH` 指定兼容当前模型的 CLI 绝对路径。默认情况下，仅对 Codex 用户配置中明确标为可信且规范路径完全匹配的目录自动跳过 Git 检查。将 `CTI_CODEX_SKIP_GIT_REPO_CHECK` 设为 `false` 可关闭这个例外。修改环境变量后重启该实例。
+
 ## 双实例运行
 
 如果要同时运行：

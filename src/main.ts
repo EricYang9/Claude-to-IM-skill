@@ -32,12 +32,12 @@ const PID_FILE = path.join(RUNTIME_DIR, 'bridge.pid');
  * - 'codex': uses @openai/codex-sdk via CodexProvider
  * - 'auto': tries Claude first, falls back to Codex
  */
-async function resolveProvider(config: Config, pendingPerms: PendingPermissions): Promise<LLMProvider> {
+async function resolveProvider(config: Config, pendingPerms: PendingPermissions, store: JsonFileStore): Promise<LLMProvider> {
   const runtime = config.runtime;
 
   if (runtime === 'codex') {
     const { CodexProvider } = await import('./codex-provider.js');
-    return new CodexProvider(pendingPerms);
+    return new CodexProvider(pendingPerms, store);
   }
 
   if (runtime === 'auto') {
@@ -58,7 +58,7 @@ async function resolveProvider(config: Config, pendingPerms: PendingPermissions)
       console.log('[claude-to-im] Auto: Claude CLI not found, falling back to Codex');
     }
     const { CodexProvider } = await import('./codex-provider.js');
-    return new CodexProvider(pendingPerms);
+    return new CodexProvider(pendingPerms, store);
   }
 
   // Default: claude
@@ -125,7 +125,7 @@ async function main(): Promise<void> {
   const settings = configToSettings(config);
   const store = new JsonFileStore(settings);
   const pendingPerms = new PendingPermissions();
-  const llm = await resolveProvider(config, pendingPerms);
+  const llm = await resolveProvider(config, pendingPerms, store);
   console.log(`[claude-to-im] Runtime: ${config.runtime}`);
 
   const gateway = {
