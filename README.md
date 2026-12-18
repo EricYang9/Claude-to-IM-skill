@@ -241,6 +241,12 @@ Overrides persist per bridge session across restarts and rebinding. `/new` start
 
 Set `CTI_CODEX_CLI_PATH` in the instance's `config.env` to select a compatible Codex executable. By default the bridge skips the Git check only for exact canonical paths explicitly trusted in the user's Codex configuration. Set `CTI_CODEX_SKIP_GIT_REPO_CHECK=false` to disable this exception. Restart the instance after editing its environment.
 
+### Sharing a thread with a local Codex client
+
+Set `CTI_CODEX_CLI_PATH` to a CLI supporting `codex exec --remote unix://`. List the permitted UUIDs in `CTI_CODEX_DAEMON_THREADS`, separated by commas, then restart the Codex bridge.
+
+For loaded, idle threads, text prompts go through the local app server. Its workspace, approvals and network policy apply. Changes to model and effort affect the same thread in other clients. Busy threads, mismatched directories and images on this route produce an error without queuing or replaying a prompt. Unloaded threads use ordinary CLI resume with writer locking.
+
 ## Dual-instance setup
 
 If you want to run both:

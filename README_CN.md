@@ -246,6 +246,12 @@ start bridge
 
 可在实例的 `config.env` 中用 `CTI_CODEX_CLI_PATH` 指定兼容当前模型的 CLI 绝对路径。默认情况下，仅对 Codex 用户配置中明确标为可信且规范路径完全匹配的目录自动跳过 Git 检查。将 `CTI_CODEX_SKIP_GIT_REPO_CHECK` 设为 `false` 可关闭这个例外。修改环境变量后重启该实例。
 
+### 与本机 Codex 客户端共用会话
+
+在 Codex 实例的 `config.env` 中设置 `CTI_CODEX_CLI_PATH`，并把允许共享的会话 UUID 写入 `CTI_CODEX_DAEMON_THREADS`（多个用逗号分隔）。使用支持 `codex exec --remote unix://` 的 CLI，修改后重启此实例。
+
+桥接会先查询本机 App Server。已加载且空闲的会话通过原服务接收文本，工作目录、权限审批和网络策略沿用该服务的设置。模型和思考强度的修改也会影响同一会话的其他客户端。会话忙碌、目录不一致或输入包含图片时，桥接会提示原因，不会排队或自动重发。未加载的会话继续使用本地 CLI 和原有写锁保护。
+
 ## 双实例运行
 
 如果要同时运行：

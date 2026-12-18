@@ -12,6 +12,8 @@
 
 import fs from 'node:fs';
 import os from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { readDaemonThread, sharedThread, useDaemon } from './codex-daemon.js';
 import path from 'node:path';
 
 import type { LLMProvider, StreamChatParams } from 'claude-to-im/src/lib/bridge/host.js';
@@ -124,7 +126,7 @@ export class CodexProvider implements LLMProvider {
 
             // Resolve or create thread
             const inMemoryThreadId = self.threadIds.get(params.sessionId);
-            let savedThreadId = inMemoryThreadId || params.sdkSessionId || undefined;
+            const savedThreadId = inMemoryThreadId || params.sdkSessionId || undefined;
 
             const approvalPolicy = toApprovalPolicy(params.permissionMode);
             const overrides = self.sessionControls?.threadOptions(params.sessionId, params.model);
@@ -163,12 +165,27 @@ export class CodexProvider implements LLMProvider {
             }
 
             let thread: ThreadInstance;
-            if (savedThreadId) {
+            if (sharedThread(savedThreadId) &&
+                useDaemon(await readDaemonThread(savedThreadId), params.workingDirectory)) {
+              if (imageFiles.length) throw new Error('共享会话正在其他客户端打开，暂不支持图片。');
+              if (!process.env.CTI_CODEX_CLI_PATH) throw new Error('共享会话需要配置 CTI_CODEX_CLI_PATH。');
+              // The owning server controls workspace, network and approvals.
+              const client = new self.sdk.Codex({
+                codexPathOverride: fileURLToPath(new URL('../scripts/codex-daemon-resume.sh', import.meta.url)),
+              });
+              thread = client.resumeThread(savedThreadId, {
+                model, modelReasoningEffort: overrides?.effort, skipGitRepoCheck: threadOptions.skipGitRepoCheck,
+              });
+            } else if (savedThreadId) {
               thread = codex.resumeThread(savedThreadId, threadOptions);
             } else {
               thread = codex.startThread(threadOptions);
             }
 
+            if (params.abortController?.signal.aborted) {
+              controller.close();
+              return;
+            }
             const { events } = await thread.runStreamed(input);
 
             const startedTools = new Set<string>();
