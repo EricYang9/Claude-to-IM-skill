@@ -72,6 +72,18 @@ describe('JsonFileStore', () => {
     assert.equal(b2.codepilotSessionId, 'sess-2');
   });
 
+  it('clears the old SDK thread on /new and restores the target thread on /bind', () => {
+    const store = new JsonFileStore(makeSettings());
+    const session = store.createSession('first', 'model', undefined, '/tmp', 'code');
+    const data = { channelType: 'feishu', chatId: 'chat', workingDirectory: '/tmp', model: 'model' };
+    store.upsertChannelBinding({ ...data, codepilotSessionId: session.id });
+    store.updateSdkSessionId(session.id, 'thread-1');
+    const fresh = store.upsertChannelBinding({ ...data, codepilotSessionId: 'second', sdkSessionId: '' });
+    assert.equal(fresh.sdkSessionId, '');
+    const restored = store.upsertChannelBinding({ ...data, codepilotSessionId: session.id });
+    assert.equal(restored.sdkSessionId, 'thread-1');
+  });
+
   it('upsertChannelBinding uses default mode from settings', () => {
     const settings = makeSettings();
     settings.set('bridge_default_mode', 'plan');

@@ -209,9 +209,17 @@ export class JsonFileStore implements BridgeStore {
   upsertChannelBinding(data: UpsertChannelBindingInput): ChannelBinding {
     const key = `${data.channelType}:${data.chatId}`;
     const existing = this.bindings.get(key);
+    // /new explicitly clears the SDK thread. /bind restores only the target session's thread.
+    const target = this.sessions.get(data.codepilotSessionId) as { sdk_session_id?: string } | undefined;
+    const sdkSessionId = data.sdkSessionId ?? (
+      existing?.codepilotSessionId === data.codepilotSessionId
+        ? existing.sdkSessionId
+        : target?.sdk_session_id ?? ''
+    );
     if (existing) {
       const updated: ChannelBinding = {
         ...existing,
+        sdkSessionId,
         codepilotSessionId: data.codepilotSessionId,
         workingDirectory: data.workingDirectory,
         model: data.model,
@@ -226,7 +234,7 @@ export class JsonFileStore implements BridgeStore {
       channelType: data.channelType,
       chatId: data.chatId,
       codepilotSessionId: data.codepilotSessionId,
-      sdkSessionId: '',
+      sdkSessionId,
       workingDirectory: data.workingDirectory,
       model: data.model,
       mode: (this.settings.get('bridge_default_mode') as 'code' | 'plan' | 'ask') || 'code',

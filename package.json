@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.2.62",
-    "claude-to-im": "github:EricYang9/Claude-to-IM#4fb872180816f9bee4f133e50bce98d2e10fb06f",
+    "claude-to-im": "github:EricYang9/Claude-to-IM#0aa38ff24ad50d1890c870310e775dd33d3d9549",
     "qrcode": "^1.5.4"
   },
   "optionalDependencies": {

@@ -171,6 +171,7 @@ export class CodexProvider implements LLMProvider {
 
             const { events } = await thread.runStreamed(input);
 
+            const startedTools = new Set<string>();
             for await (const event of events) {
               if (params.abortController?.signal.aborted) {
                 break;
@@ -187,9 +188,18 @@ export class CodexProvider implements LLMProvider {
                   break;
                 }
 
+                case 'item.started': {
+                  const item = event.item as Record<string, unknown>;
+                  if (typeof item.id === 'string' && !startedTools.has(item.id) &&
+                      self.emitToolStart(controller, item, item.id)) {
+                    startedTools.add(item.id);
+                  }
+                  break;
+                }
+
                 case 'item.completed': {
                   const item = event.item as Record<string, unknown>;
-                  self.handleCompletedItem(controller, item);
+                  self.handleCompletedItem(controller, item, startedTools.delete(item.id as string));
                   break;
                 }
 
@@ -220,7 +230,7 @@ export class CodexProvider implements LLMProvider {
                   break;
                 }
 
-                // item.started, item.updated, turn.started — no action needed
+                // item.updated, turn.started — no action needed
               }
             }
 
@@ -245,12 +255,40 @@ export class CodexProvider implements LLMProvider {
     });
   }
 
+  private emitToolStart(
+    controller: ReadableStreamDefaultController<string>,
+    item: Record<string, unknown>,
+    id: string,
+  ): boolean {
+    let name: string;
+    let input: unknown;
+    switch (item.type) {
+      case 'command_execution':
+        name = 'Bash';
+        input = { command: item.command || '' };
+        break;
+      case 'file_change':
+        name = 'Edit';
+        input = { files: item.changes || [] };
+        break;
+      case 'mcp_tool_call':
+        name = `mcp__${item.server || ''}__${item.tool || ''}`;
+        input = item.arguments;
+        break;
+      default:
+        return false;
+    }
+    controller.enqueue(sseEvent('tool_use', { id, name, input }));
+    return true;
+  }
+
   /**
    * Map a completed Codex item to SSE events.
    */
   private handleCompletedItem(
     controller: ReadableStreamDefaultController<string>,
     item: Record<string, unknown>,
+    started = false,
   ): void {
     const itemType = item.type as string;
 
@@ -265,16 +303,11 @@ export class CodexProvider implements LLMProvider {
 
       case 'command_execution': {
         const toolId = (item.id as string) || `tool-${Date.now()}`;
-        const command = item.command as string || '';
         const output = item.aggregated_output as string || '';
         const exitCode = item.exit_code as number | undefined;
-        const isError = exitCode != null && exitCode !== 0;
+        const isError = item.status === 'failed' || (exitCode != null && exitCode !== 0);
 
-        controller.enqueue(sseEvent('tool_use', {
-          id: toolId,
-          name: 'Bash',
-          input: { command },
-        }));
+        if (!started) this.emitToolStart(controller, item, toolId);
 
         const resultContent = output || (isError ? `Exit code: ${exitCode}` : 'Done');
         controller.enqueue(sseEvent('tool_result', {
@@ -290,41 +323,30 @@ export class CodexProvider implements LLMProvider {
         const changes = item.changes as Array<{ path: string; kind: string }> || [];
         const summary = changes.map(c => `${c.kind}: ${c.path}`).join('\n');
 
-        controller.enqueue(sseEvent('tool_use', {
-          id: toolId,
-          name: 'Edit',
-          input: { files: changes },
-        }));
+        if (!started) this.emitToolStart(controller, item, toolId);
 
         controller.enqueue(sseEvent('tool_result', {
           tool_use_id: toolId,
           content: summary || 'File changes applied',
-          is_error: false,
+          is_error: item.status === 'failed',
         }));
         break;
       }
 
       case 'mcp_tool_call': {
         const toolId = (item.id as string) || `tool-${Date.now()}`;
-        const server = item.server as string || '';
-        const tool = item.tool as string || '';
-        const args = item.arguments as unknown;
         const result = item.result as { content?: unknown; structured_content?: unknown } | undefined;
         const error = item.error as { message?: string } | undefined;
 
         const resultContent = result?.content ?? result?.structured_content;
         const resultText = typeof resultContent === 'string' ? resultContent : (resultContent ? JSON.stringify(resultContent) : undefined);
 
-        controller.enqueue(sseEvent('tool_use', {
-          id: toolId,
-          name: `mcp__${server}__${tool}`,
-          input: args,
-        }));
+        if (!started) this.emitToolStart(controller, item, toolId);
 
         controller.enqueue(sseEvent('tool_result', {
           tool_use_id: toolId,
           content: error?.message || resultText || 'Done',
-          is_error: !!error,
+          is_error: !!error || item.status === 'failed',
         }));
         break;
       }

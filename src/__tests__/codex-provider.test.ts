@@ -695,3 +695,26 @@ describe('CodexProvider error events', () => {
     assert.equal(errorEvent!.data, 'Turn failed');
   });
 });
+
+it('reports a running Codex tool before its result without duplicating tool_use', async () => {
+  const { CodexProvider } = await import('../codex-provider.js');
+  const { PendingPermissions } = await import('../permission-gateway.js');
+  const provider = new CodexProvider(new PendingPermissions());
+  const item = { type: 'command_execution', id: 'a', command: 'pwd' };
+  (provider as any).sdk = { Codex: class {} };
+  (provider as any).codex = {
+    startThread: () => ({
+      runStreamed: () => ({
+        events: (async function* () {
+          yield { type: 'item.started', item };
+          yield { type: 'item.completed', item: { type: 'agent_message', text: 'progress' } };
+          yield { type: 'item.completed', item: { ...item, status: 'failed' } };
+        })(),
+      }),
+    }),
+  };
+  const chunks = await collectStream(provider.streamChat({ prompt: 'test', sessionId: 'tool-progress' }));
+  const events = parseSSEChunks(chunks).filter(e => ['tool_use', 'text', 'tool_result'].includes(e.type));
+  assert.deepEqual(events.map(e => e.type), ['tool_use', 'text', 'tool_result']);
+  assert.equal(JSON.parse(events[2].data).is_error, true);
+});
