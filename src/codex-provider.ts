@@ -331,6 +331,7 @@ export class CodexProvider implements LLMProvider {
           tool_use_id: toolId,
           content: resultContent,
           is_error: isError,
+          exit_code: exitCode,
         }));
         break;
       }

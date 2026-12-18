@@ -147,6 +147,7 @@ describe('CodexProvider', () => {
     const events = parseSSEChunks(chunks);
     const toolResult = JSON.parse(events[1].data);
     assert.equal(toolResult.is_error, true);
+    assert.equal(toolResult.exit_code, 1);
   });
 
   it('maps file_change item correctly', async () => {
