@@ -243,6 +243,8 @@ Use `/model default` and `/effort default` to reset each setting. Changes apply 
 
 Use `/model` or `/effort` to see the current value and choices. Model names come from the local Codex cache. Use `/model gpt-6.3-astra` or `/effort high` to change the next turn. Use `/model default` or `/effort default` to restore a configured default. `/status` includes both settings and the session ID.
 
+Each turn and status query reads `model` and `model_reasoning_effort` from `$CODEX_HOME/config.toml` (normally `~/.codex/config.toml`). Chat overrides take priority independently. Both direct and shared resumes follow changes without a restart. Each `default` command clears only its corresponding override. When no default is configured, Codex may retain the previous value on resume.
+
 Overrides persist per bridge session across restarts and rebinding. `/new` starts with independent settings. Global Codex preferences stay unchanged.
 
 Set `CTI_CODEX_CLI_PATH` in the instance's `config.env` to select a compatible Codex executable. By default the bridge skips the Git check only for exact canonical paths explicitly trusted in the user's Codex configuration. Set `CTI_CODEX_SKIP_GIT_REPO_CHECK=false` to disable this exception. Restart the instance after editing its environment.

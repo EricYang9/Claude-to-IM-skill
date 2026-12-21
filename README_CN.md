@@ -252,6 +252,8 @@ start bridge
 | `/model default` 或 `/effort default` | 恢复对应的已配置默认值。 |
 | `/status` | 查看模型、思考强度、会话 ID 和工作目录。 |
 
+桥接在每轮请求及查询状态时读取 `$CODEX_HOME/config.toml`（默认 `~/.codex/config.toml`）中的 `model` 和 `model_reasoning_effort`。每项优先使用飞书会话手动设置的值，其余跟随全局配置。普通恢复和共享会话都会应用这两项设置，无需重启。用 `/model default` 或 `/effort default` 分别清除对应的手动设置。若全局未指定某项，交给 Codex 处理，恢复旧会话时可能沿用上次的值。
+
 设置按桥接会话持久保存。`/new` 创建独立会话，`/bind` 切回时恢复原设置。命令不会改写全局 Codex 配置。
 
 可在实例的 `config.env` 中用 `CTI_CODEX_CLI_PATH` 指定兼容当前模型的 CLI 绝对路径。默认情况下，仅对 Codex 用户配置中明确标为可信且规范路径完全匹配的目录自动跳过 Git 检查。将 `CTI_CODEX_SKIP_GIT_REPO_CHECK` 设为 `false` 可关闭这个例外。修改环境变量后重启该实例。

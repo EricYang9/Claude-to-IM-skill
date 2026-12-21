@@ -32,20 +32,3 @@ export function allowNonGitDirectory(cwd?: string): boolean {
     return false;
   }
 }
-
-// Codex resume retains the previous turn's settings unless explicitly overridden.
-// This optional read is for display only. Older Node/CLI versions may lack the index.
-export function lastThreadSettings(id: string) {
-  if (!id) return;
-  try {
-    const sqlite = process.getBuiltinModule?.('node:sqlite') as typeof import('node:sqlite') | undefined;
-    if (!sqlite) return;
-    const db = new sqlite.DatabaseSync(path.join(codexHome(), 'state_5.sqlite'), { readOnly: true });
-    try {
-      return db.prepare('SELECT model, reasoning_effort AS effort FROM threads WHERE id = ?')
-        .get(id) as { model?: string; effort?: string } | undefined;
-    } finally {
-      db.close();
-    }
-  } catch { return undefined; }
-}

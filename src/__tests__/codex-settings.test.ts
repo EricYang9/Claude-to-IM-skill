@@ -83,3 +83,55 @@ it('routes commands, persists settings per session and forwards both on resume',
   assert.deepEqual(llm.sessionControls!.threadOptions(id), { model: 'test-a', effort: 'medium' });
   assert.match(await run('/status'), /test-a[\s\S]*medium/);
 });
+
+it('reloads defaults on resume without a reset and preserves independent overrides', async () => {
+  const store = new JsonFileStore(new Map());
+  const llm = new CodexProvider(new PendingPermissions(), store);
+  const controls = llm.sessionControls!;
+  const session = store.createSession('test', 'old-model', undefined, home, 'code');
+  const binding = store.upsertChannelBinding({
+    channelType:'feishu', chatId:'inherited', workingDirectory:home,
+    model:'old-model', codepilotSessionId:session.id, sdkSessionId:'existing',
+  });
+  const file = path.join(home, 'config.toml');
+  const original = fs.readFileSync(file, 'utf8');
+  const requests: unknown[] = [];
+  (llm as any).sdk = {};
+  (llm as any).codex = {
+    resumeThread: (id: string, options: any) => {
+      requests.push([id, options.model, options.modelReasoningEffort]);
+      return { runStreamed: () => ({events: []}) };
+    },
+  };
+  async function turn() {
+    await llm.streamChat({sessionId:session.id, sdkSessionId:'existing', model:binding.model, prompt:'test'}).getReader().read();
+  }
+  try {
+    await turn();
+    fs.writeFileSync(file, 'model = "test-b"\nmodel_reasoning_effort = "high"\n');
+    await turn();
+    assert.deepEqual(controls.describe(binding), {model:'test-b（默认）', effort:'high（默认）'});
+    assert.deepEqual(store.getCodexOverrides(session.id), {});
+    controls.command(binding, '/model', 'test-a');
+    fs.writeFileSync(file, 'model = "test-b"\nmodel_reasoning_effort = "medium"\n');
+    await turn();
+    assert.deepEqual(controls.describe(binding), {model:'test-a', effort:'medium（默认）'});
+    controls.command(binding, '/effort', 'high');
+    controls.command(binding, '/model', 'default');
+    await turn();
+    assert.deepEqual(controls.describe(binding), {model:'test-b（默认）', effort:'high'});
+    controls.command(binding, '/effort', 'default');
+    await turn();
+    assert.deepEqual(store.getCodexOverrides(session.id), {});
+    store.setCodexOverrides(session.id, {model:'default', effort:'default'});
+    fs.writeFileSync(file, original);
+    await turn();
+    assert.deepEqual(requests, [
+      ['existing','test-a','medium'], ['existing','test-b','high'],
+      ['existing','test-a','medium'], ['existing','test-b','high'],
+      ['existing','test-b','medium'], ['existing','test-a','medium'],
+    ]);
+  } finally {
+    fs.writeFileSync(file, original);
+  }
+});
