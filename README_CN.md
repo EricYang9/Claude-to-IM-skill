@@ -239,6 +239,10 @@ start bridge
 
 `/model default` 和 `/effort default` 分别恢复默认值。设置从下一条消息生效，仅保存在当前桥接会话中。`/new` 开始独立会话，`/bind` 切回原会话时恢复设置。模型可用性取决于账号和服务商。
 
+未单独指定时，桥接每轮读取 Claude 用户配置 `~/.claude/settings.json`（设置了 `CLAUDE_CONFIG_DIR` 时使用该目录）。`model` 选择默认模型，`modelSettings` 中对应完整模型 ID 下的 `effortLevel` 设置该模型的默认思考强度。切换模型后会重新匹配。用户配置中最外层的 `effortLevel` 对 Fable 5.2、Opus 5.5、Sonnet 5.5、Haiku 5.5 及后续版本无效。
+
+会话模型优先于 `CTI_DEFAULT_MODEL`、`ANTHROPIC_MODEL` 和用户配置。若设置了 `CLAUDE_CODE_EFFORT_LEVEL`，思考强度受环境变量控制。否则会话的 `/effort` 优先于模型默认值。
+
 ### 在飞书中设置 Codex 会话
 
 | 命令 | 用途 |
