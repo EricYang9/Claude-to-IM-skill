@@ -233,6 +233,12 @@ All commands are run inside Claude Code or Codex:
 | `/claude-to-im reconfigure` | "reconfigure" / "修改配置" | Update config interactively |
 | `/claude-to-im doctor` | "doctor" / "诊断" | Diagnose issues |
 
+### Claude chat commands
+
+Use `/help` for examples. Send `/model` to list Claude CLI models or `/effort` for the selected model’s reasoning levels. Send `/model sonnet` and `/effort high` as separate messages, then check `/status`. Availability depends on the account and provider.
+
+Use `/model default` and `/effort default` to reset each setting. Changes apply on the next turn and persist per session across restarts and rebinding. Use `/new` for an independent session.
+
 ### Codex chat commands
 
 Use `/model` or `/effort` to see the current value and choices. Model names come from the local Codex cache. Use `/model gpt-6.3-astra` or `/effort high` to change the next turn. Use `/model default` or `/effort default` to restore a configured default. `/status` includes both settings and the session ID.

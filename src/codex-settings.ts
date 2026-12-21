@@ -1,3 +1,4 @@
+import { sessionHelp } from './session-help.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { SessionControls } from 'claude-to-im/src/lib/bridge/host.js';
@@ -27,6 +28,10 @@ export function forwardedModel(model?: string): string | undefined {
 
 export class CodexSettings implements SessionControls {
   constructor(private store: JsonFileStore) {}
+
+  get help() {
+    return sessionHelp(catalog().keys().next().value);
+  }
 
   // Sending no option on resume preserves the last turn, even after a reset.
   threadOptions(sessionId: string, bridgeModel?: string) {

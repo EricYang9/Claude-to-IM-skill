@@ -233,6 +233,12 @@ start bridge
 | `/claude-to-im reconfigure` | "reconfigure" / "修改配置" | 交互式修改配置 |
 | `/claude-to-im doctor` | "doctor" / "诊断" | 诊断问题 |
 
+### 在飞书中设置 Claude 会话
+
+发送 `/help` 查看用法。`/model` 列出当前 Claude CLI 提供的模型，`/effort` 列出可选思考强度。分别发送 `/model sonnet` 和 `/effort high` 即可切换。通过 `/status` 查看设置。
+
+`/model default` 和 `/effort default` 分别恢复默认值。设置从下一条消息生效，仅保存在当前桥接会话中。`/new` 开始独立会话，`/bind` 切回原会话时恢复设置。模型可用性取决于账号和服务商。
+
 ### 在飞书中设置 Codex 会话
 
 | 命令 | 用途 |

@@ -12,6 +12,7 @@ import type { SDKMessage, PermissionResult } from '@anthropic-ai/claude-agent-sd
 import type { LLMProvider, StreamChatParams, FileAttachment } from 'claude-to-im/src/lib/bridge/host.js';
 import type { PendingPermissions } from './permission-gateway.js';
 
+import type { ClaudeSettings } from './claude-settings.js';
 import { sseEvent } from './sse-utils.js';
 
 // ── Environment isolation ──
@@ -423,7 +424,8 @@ export class SDKLLMProvider implements LLMProvider {
   private cliPath: string | undefined;
   private autoApprove: boolean;
 
-  constructor(private pendingPerms: PendingPermissions, cliPath?: string, autoApprove = false) {
+  constructor(private pendingPerms: PendingPermissions, cliPath?: string, autoApprove = false,
+    readonly sessionControls?: ClaudeSettings) {
     this.cliPath = cliPath;
     this.autoApprove = autoApprove;
   }
@@ -432,6 +434,7 @@ export class SDKLLMProvider implements LLMProvider {
     const pendingPerms = this.pendingPerms;
     const cliPath = this.cliPath;
     const autoApprove = this.autoApprove;
+    const saved = this.sessionControls?.options(params.sessionId);
 
     return new ReadableStream({
       start(controller) {
@@ -444,26 +447,15 @@ export class SDKLLMProvider implements LLMProvider {
           try {
             const cleanEnv = buildSubprocessEnv();
 
-            // Cross-runtime migration safety: drop non-Claude model names
-            // that may linger in session data from a previous Codex runtime.
-            let model = params.model;
-            if (isNonClaudeModel(model)) {
-              console.warn(`[llm-provider] Ignoring non-Claude model "${model}", using CLI default`);
-              model = undefined;
-            }
-
-            // Only pass model to CLI if explicitly configured via CTI_DEFAULT_MODEL.
-            // Letting the CLI choose its own default avoids exit-code-1 failures
-            // when a stored model is inaccessible on the current machine/plan.
-            const passModel = !!process.env.CTI_DEFAULT_MODEL;
-            if (model && !passModel) {
-              console.log(`[llm-provider] Skipping model "${model}", using CLI default (set CTI_DEFAULT_MODEL to override)`);
-              model = undefined;
-            }
+            // An explicit chat selection takes precedence over the bridge default.
+            // Never forward a stale model recorded by a previous runtime.
+            const selected = saved?.model || process.env.CTI_DEFAULT_MODEL;
+            const model = isNonClaudeModel(selected) ? undefined : selected;
 
             const queryOptions: Record<string, unknown> = {
               cwd: params.workingDirectory,
               model,
+              effort: saved?.effort,
               resume: params.sdkSessionId || undefined,
               abortController: params.abortController,
               permissionMode: (params.permissionMode as 'default' | 'acceptEdits' | 'plan') || undefined,

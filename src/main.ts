@@ -18,7 +18,8 @@ import type { LLMProvider } from 'claude-to-im/src/lib/bridge/host.js';
 import { loadConfig, configToSettings, CTI_HOME } from './config.js';
 import type { Config } from './config.js';
 import { JsonFileStore } from './store.js';
-import { SDKLLMProvider, resolveClaudeCliPath, preflightCheck } from './llm-provider.js';
+import { ClaudeSettings } from './claude-settings.js';
+import { SDKLLMProvider, buildSubprocessEnv, resolveClaudeCliPath, preflightCheck } from './llm-provider.js';
 import { PendingPermissions } from './permission-gateway.js';
 import { setupLogger } from './logger.js';
 
@@ -34,6 +35,10 @@ const PID_FILE = path.join(RUNTIME_DIR, 'bridge.pid');
  */
 async function resolveProvider(config: Config, pendingPerms: PendingPermissions, store: JsonFileStore): Promise<LLMProvider> {
   const runtime = config.runtime;
+  const claudeProvider = async (cliPath: string) => {
+    const controls = await ClaudeSettings.discover(store, cliPath, buildSubprocessEnv());
+    return new SDKLLMProvider(pendingPerms, cliPath, config.autoApprove, controls);
+  };
 
   if (runtime === 'codex') {
     const { CodexProvider } = await import('./codex-provider.js');
@@ -47,7 +52,7 @@ async function resolveProvider(config: Config, pendingPerms: PendingPermissions,
       const check = preflightCheck(cliPath);
       if (check.ok) {
         console.log(`[claude-to-im] Auto: using Claude CLI at ${cliPath} (${check.version})`);
-        return new SDKLLMProvider(pendingPerms, cliPath, config.autoApprove);
+        return claudeProvider(cliPath);
       }
       // Preflight failed — fall through to Codex instead of silently using a broken CLI
       console.warn(
@@ -92,7 +97,7 @@ async function resolveProvider(config: Config, pendingPerms: PendingPermissions,
     process.exit(1);
   }
 
-  return new SDKLLMProvider(pendingPerms, cliPath, config.autoApprove);
+  return claudeProvider(cliPath);
 }
 
 interface StatusInfo {

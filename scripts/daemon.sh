@@ -141,9 +141,9 @@ case "${1:-help}" in
     echo "Starting bridge..."
     supervisor_start
 
-    # Poll for up to 10 seconds waiting for status.json to report running
+    # Poll for up to 25 seconds waiting for status.json to report running
     STARTED=false
-    for _ in $(seq 1 10); do
+    for _ in $(seq 1 25); do
       sleep 1
       if status_running; then
         STARTED=true
